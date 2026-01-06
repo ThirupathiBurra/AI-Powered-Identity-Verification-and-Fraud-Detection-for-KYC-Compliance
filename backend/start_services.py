@@ -64,6 +64,19 @@ def run_fastapi_service(host: str, port: int):
         print(f"❌ FastAPI Compliance Service error: {e}")
 
 
+def cleanup_ports(ports):
+    """Kill processes running on specified ports."""
+    for port in ports:
+        try:
+            cmd = f"lsof -t -i:{port}"
+            pids = subprocess.check_output(cmd, shell=True).decode().split()
+            for pid in pids:
+                if pid:
+                    print(f"🧹 Killing process {pid} on port {port}")
+                    subprocess.run(["kill", "-9", pid], check=True)
+        except subprocess.CalledProcessError:
+            pass  # No process running on this port
+
 def main():
     """Main startup function to orchestrate all services."""
     # REFACTOR: Read host and port from environment variables for both services
@@ -81,6 +94,10 @@ def main():
     print(f"   - FastAPI Compliance: http://{fastapi_host}:{fastapi_port}")
     print(f"   - Frontend Expected at: {frontend_url}")
     print("=" * 80)
+
+    # Cleanup ports before starting
+    cleanup_ports([flask_port, fastapi_port])
+
     print("🗄️  DATABASE:")
     print(f"   - MongoDB URI: {os.getenv('MONGO_URI', 'mongodb://localhost:27017/kyc_database')}")
     print("=" * 80)

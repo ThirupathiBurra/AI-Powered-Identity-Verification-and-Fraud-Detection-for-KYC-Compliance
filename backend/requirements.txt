@@ -18,6 +18,7 @@ PyMuPDF>=1.24.4
 imagehash==4.3.1
 
 # Text processing
+networkx>=3.1
 rapidfuzz==3.14.1
 
 # Environment and configuration
@@ -37,3 +38,4 @@ python-magic==0.4.27
 exifread==3.0.0
 Faker>=24.0.0
 reportlab>=4.0.0
+pdf2image>=1.17.0

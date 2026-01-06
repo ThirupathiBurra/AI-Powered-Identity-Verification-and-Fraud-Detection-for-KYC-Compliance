@@ -31,19 +31,27 @@ api.interceptors.response.use(
     },
     (error) => {
         // If unauthorized or not found on /me, clear token and redirect to login
+        // If unauthorized globally (Token expired), clear and redirect
+        if (error.response && error.response.status === 401) {
+            console.warn('Session expired. Redirecting to login...');
+            localStorage.removeItem('kyc_token');
+            localStorage.removeItem('kyc_user');
+            window.location.href = '/login';
+            return Promise.reject(error);
+        }
+
+        // Handle 404 on /me specifically if needed
         if (
             error.response &&
-            (error.response.status === 401 || error.response.status === 404) &&
+            error.response.status === 404 &&
             error.config &&
             error.config.url &&
             error.config.url.includes('/me')
         ) {
             localStorage.removeItem('kyc_token');
-            if (localStorage.getItem('user')) {
-                localStorage.removeItem('user');
-            }
+            localStorage.removeItem('kyc_user');
             window.location.href = '/login';
-            return; // Prevent further error handling
+            return Promise.reject(error);
         }
         console.error('API Error:', error.response?.data || error.message);
         return Promise.reject(error);

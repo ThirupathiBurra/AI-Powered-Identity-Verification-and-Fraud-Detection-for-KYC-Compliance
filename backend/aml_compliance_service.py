@@ -154,6 +154,9 @@ app.add_middleware(
 
 class ComplianceRulesEngine:
     def __init__(self):
+        self.blacklisted_aadhaars = set()
+
+    def load_rules(self):
         self.blacklisted_aadhaars = self._load_blacklist()
 
     def _load_blacklist(self) -> set:
@@ -657,6 +660,8 @@ async def send_critical_alert(verification_result: VerificationResponse):
 @app.on_event("startup")
 async def startup_event():
     init_db_connection()
+    # Load compliance rules (blacklist) after DB is connected
+    pipeline.compliance_engine.load_rules()
     try:
         blacklist_collection = get_collection("blacklisted_aadhaars")
         if blacklist_collection.count_documents({}) == 0:

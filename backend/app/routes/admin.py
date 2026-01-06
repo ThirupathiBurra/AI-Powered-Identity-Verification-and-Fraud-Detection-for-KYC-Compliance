@@ -200,13 +200,69 @@ def get_audit_trail():
                 log["user_id"] = str(log["user_id"])
             audit_list.append(log)
         total = db.audit_logs.count_documents({})
-        return jsonify({
-            "audit_trail": audit_list,
-            "total": total,
-            "page": page,
-            "per_page": per_page,
-            "total_pages": (total + per_page - 1) // per_page
-        }), 200
     except Exception as e:
         logger.error(f"Error fetching audit trail: {e}", exc_info=True)
         return jsonify({"error": "Failed to fetch audit trail."}), 500
+
+
+@admin_bp.route("/config", methods=["GET"])
+@admin_required
+def get_system_config():
+    """Fetch system configuration including AI thresholds."""
+    try:
+        db = get_db()
+        config = db.system_config.find_one({"_id": "global_settings"})
+        if not config:
+            # Default configuration
+            config = {
+                "_id": "global_settings",
+                "high_risk_threshold": 70,
+                "medium_risk_threshold": 40
+            }
+            db.system_config.insert_one(config)
+        
+        return jsonify({
+            "high_risk_threshold": config.get("high_risk_threshold", 70),
+            "medium_risk_threshold": config.get("medium_risk_threshold", 40)
+        }), 200
+    except Exception as e:
+        logger.error(f"Error fetching system config: {e}", exc_info=True)
+        return jsonify({"error": "Failed to fetch configuration."}), 500
+
+
+@admin_bp.route("/config", methods=["PUT"])
+@admin_required
+def update_system_config():
+    """Update system configuration."""
+    try:
+        data = request.get_json()
+        high = int(data.get("high_risk_threshold", 70))
+        medium = int(data.get("medium_risk_threshold", 40))
+
+        if high <= medium:
+            return jsonify({"error": "High risk threshold must be greater than medium risk threshold."}), 400
+
+        db = get_db()
+        db.system_config.update_one(
+            {"_id": "global_settings"},
+            {"$set": {
+                "high_risk_threshold": high,
+                "medium_risk_threshold": medium,
+                "updated_by": get_jwt().get("sub"),
+                "updated_at": datetime.utcnow()
+            }},
+            upsert=True
+        )
+        
+        log_audit_event(
+            get_jwt().get("sub"), 
+            "CONFIG_UPDATE", 
+            details={"high": high, "medium": medium}
+        )
+        
+        return jsonify({"success": True, "message": "Configuration updated successfully."}), 200
+    except ValueError:
+        return jsonify({"error": "Thresholds must be integers."}), 400
+    except Exception as e:
+        logger.error(f"Error updating system config: {e}", exc_info=True)
+        return jsonify({"error": "Failed to update configuration."}), 500

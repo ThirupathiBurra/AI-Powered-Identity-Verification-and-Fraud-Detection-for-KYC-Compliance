@@ -16,9 +16,9 @@ export const adminService = {
   // FIX: Added 'admin_comment' to the function to send review notes to the backend.
   updateRecordStatus: async (recordId, action, admin_comment = '') => {
     try {
-      const response = await api.post(`/admin/record/${recordId}/decision`, { 
+      const response = await api.post(`/admin/record/${recordId}/decision`, {
         action,
-        admin_comment 
+        admin_comment
       });
       return response.data;
     } catch (error) {
@@ -82,6 +82,26 @@ export const adminService = {
       return response.data.records || [];
     } catch (error) {
       throw new Error(error.response?.data?.error || 'Failed to export records');
+    }
+  },
+
+  // Get system configuration
+  getSystemConfig: async () => {
+    try {
+      const response = await api.get('/admin/config');
+      return response.data;
+    } catch (error) {
+      throw new Error(error.response?.data?.error || 'Failed to fetch system config');
+    }
+  },
+
+  // Update system configuration
+  updateSystemConfig: async (config) => {
+    try {
+      const response = await api.put('/admin/config', config);
+      return response.data;
+    } catch (error) {
+      throw new Error(error.response?.data?.error || 'Failed to update system config');
     }
   }
 };

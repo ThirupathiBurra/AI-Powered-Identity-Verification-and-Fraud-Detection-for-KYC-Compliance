@@ -50,31 +50,31 @@ const FilterBar = memo(({ filters, onFilterChange }) => (
 ));
 
 const Pagination = memo(({ currentPage, totalPages, onPageChange }) => {
-    if (totalPages <= 1) return null;
+  if (totalPages <= 1) return null;
 
-    return (
-        <div className="flex justify-between items-center mt-6 text-sm text-gray-400">
-            <p>Page <span className="font-semibold text-white">{currentPage}</span> of <span className="font-semibold text-white">{totalPages}</span></p>
-            <div className="flex items-center gap-2">
-                <button
-                    onClick={() => onPageChange(currentPage - 1)}
-                    disabled={currentPage === 1}
-                    className="p-2 bg-gray-700/60 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700 transition-colors"
-                    aria-label="Go to previous page"
-                >
-                    <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                    onClick={() => onPageChange(currentPage + 1)}
-                    disabled={currentPage === totalPages}
-                    className="p-2 bg-gray-700/60 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700 transition-colors"
-                    aria-label="Go to next page"
-                >
-                    <ChevronRight className="h-4 w-4" />
-                </button>
-            </div>
-        </div>
-    );
+  return (
+    <div className="flex justify-between items-center mt-6 text-sm text-gray-400">
+      <p>Page <span className="font-semibold text-white">{currentPage}</span> of <span className="font-semibold text-white">{totalPages}</span></p>
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          className="p-2 bg-gray-700/60 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700 transition-colors"
+          aria-label="Go to previous page"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+          className="p-2 bg-gray-700/60 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700 transition-colors"
+          aria-label="Go to next page"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
 });
 
 const UserTableRow = memo(({ user, onRoleChange }) => {
@@ -82,58 +82,63 @@ const UserTableRow = memo(({ user, onRoleChange }) => {
 
   const handleRoleSelect = (newRole) => {
     if (user.role !== newRole) {
-        if (window.confirm(`Are you sure you want to change ${user.name}'s role to ${newRole}?`)) {
-            onRoleChange(user._id, newRole);
-        }
+      if (window.confirm(`Are you sure you want to change ${user.name}'s role to ${newRole}?`)) {
+        onRoleChange(user._id, newRole);
+      }
     }
     setMenuOpen(false);
   };
-  
+
   return (
-    <tr className="border-b border-gray-700/50 last:border-b-0 hover:bg-gray-700/20 transition-colors">
+    <motion.tr
+      layout
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="border-b border-gray-700/50 last:border-b-0 hover:bg-gray-700/20 transition-colors"
+    >
       <td className="p-4 align-middle">
         <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center text-blue-300 font-bold">
-                {user.name.charAt(0).toUpperCase()}
-            </div>
-            <div>
-                <div className="font-medium text-white">{user.name}</div>
-                <div className="text-sm text-gray-400">{user.email}</div>
-            </div>
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-gray-600 to-gray-700 flex items-center justify-center text-blue-300 font-bold">
+            {user.name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <div className="font-medium text-white">{user.name}</div>
+            <div className="text-sm text-gray-400">{user.email}</div>
+          </div>
         </div>
       </td>
       <td className="p-4 align-middle">
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-            user.role === 'admin' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'
-        }`}>
-            {user.role === 'admin' ? <Shield className="h-3 w-3 mr-1.5" /> : <User className="h-3 w-3 mr-1.5" />}
-            {user.role}
+        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${user.role === 'admin' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'
+          }`}>
+          {user.role === 'admin' ? <Shield className="h-3 w-3 mr-1.5" /> : <User className="h-3 w-3 mr-1.5" />}
+          {user.role}
         </span>
       </td>
       <td className="p-4 align-middle text-center">
         {user.is_verified ? (
-          <CheckCircle className="h-5 w-5 text-green-400 inline-block" title="Verified"/>
+          <CheckCircle className="h-5 w-5 text-green-400 inline-block" title="Verified" />
         ) : (
-          <XCircle className="h-5 w-5 text-yellow-400 inline-block" title="Not Verified"/>
+          <XCircle className="h-5 w-5 text-yellow-400 inline-block" title="Not Verified" />
         )}
       </td>
       <td className="p-4 align-middle text-right relative">
         <button onClick={() => setMenuOpen(!isMenuOpen)} className="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-full">
-            <MoreHorizontal className="h-5 w-5" />
+          <MoreHorizontal className="h-5 w-5" />
         </button>
         {isMenuOpen && (
-            <div className="absolute right-0 mt-2 w-48 bg-gray-800 border border-gray-600 rounded-lg shadow-xl z-10">
-                <p className="px-4 pt-3 pb-2 text-xs text-gray-400 font-semibold">Change Role</p>
-                <button onClick={() => handleRoleSelect('user')} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700/50">
-                    <UserCheck className="h-4 w-4 text-blue-400"/> Make User
-                </button>
-                <button onClick={() => handleRoleSelect('admin')} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700/50">
-                    <UserX className="h-4 w-4 text-purple-400"/> Make Admin
-                </button>
-            </div>
+          <div className="absolute right-0 mt-2 w-48 bg-gray-800 border border-gray-600 rounded-lg shadow-xl z-10">
+            <p className="px-4 pt-3 pb-2 text-xs text-gray-400 font-semibold">Change Role</p>
+            <button onClick={() => handleRoleSelect('user')} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700/50">
+              <UserCheck className="h-4 w-4 text-blue-400" /> Make User
+            </button>
+            <button onClick={() => handleRoleSelect('admin')} className="w-full text-left flex items-center gap-3 px-4 py-2 text-sm text-gray-200 hover:bg-gray-700/50">
+              <UserX className="h-4 w-4 text-purple-400" /> Make Admin
+            </button>
+          </div>
         )}
       </td>
-    </tr>
+    </motion.tr>
   );
 });
 
@@ -183,14 +188,14 @@ const AdminUserManagement = () => {
     setFilters(prev => ({ ...prev, [name]: value }));
     setCurrentPage(1);
   };
-  
+
   return (
     <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="space-y-6">
       <div className="bg-gray-800/50 backdrop-blur-xl rounded-xl shadow-xl p-6 border border-gray-700/50">
         <h2 className="text-3xl font-bold text-white mb-6 tracking-tight">User Management</h2>
         <FilterBar filters={filters} onFilterChange={handleFilterChange} />
         {error && (
-          <div className="mt-4 bg-red-500/10 text-red-300 p-3 rounded-lg flex items-center gap-3"><AlertTriangle className="h-5 w-5"/>{error}</div>
+          <div className="mt-4 bg-red-500/10 text-red-300 p-3 rounded-lg flex items-center gap-3"><AlertTriangle className="h-5 w-5" />{error}</div>
         )}
         <div className="mt-6 overflow-x-auto">
           <table className="w-full text-left">
@@ -206,12 +211,10 @@ const AdminUserManagement = () => {
               {loading ? (
                 <tr><td colSpan="4" className="text-center p-16"><Loader className="h-10 w-10 animate-spin text-blue-400 mx-auto" /></td></tr>
               ) : users.length > 0 ? (
-                <AnimatePresence>
-                    {users.map(user => (
-                        <motion.tr key={user._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                            <UserTableRow user={user} onRoleChange={handleRoleChange} />
-                        </motion.tr>
-                    ))}
+                <AnimatePresence mode="popLayout">
+                  {users.map(user => (
+                    <UserTableRow key={user._id} user={user} onRoleChange={handleRoleChange} />
+                  ))}
                 </AnimatePresence>
               ) : (
                 <tr><td colSpan="4" className="text-center p-16 text-gray-400">No users found matching your criteria.</td></tr>
@@ -220,7 +223,7 @@ const AdminUserManagement = () => {
           </table>
         </div>
         {!loading && users.length > 0 && (
-            <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} onPageChange={setCurrentPage} />
+          <Pagination currentPage={pagination.page} totalPages={pagination.totalPages} onPageChange={setCurrentPage} />
         )}
       </div>
     </motion.div>

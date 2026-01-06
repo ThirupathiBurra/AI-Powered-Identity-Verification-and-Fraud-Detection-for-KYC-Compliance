@@ -56,10 +56,44 @@ def extract_document_info():
         
         logger.info(f"Forwarding request to AI service at {fastapi_url}")
         
+        # Fetch system configuration for dynamic thresholds
+        from ..utils.database import get_db
+        db = get_db()
+        config = db.system_config.find_one({"_id": "global_settings"}) or {}
+        high_risk_threshold = config.get("high_risk_threshold", 70)
+        medium_risk_threshold = config.get("medium_risk_threshold", 40)
+
         # --- PATCH: Run document integrity analysis directly ---
         from ..utils.advanced_fraud_detection import AdvancedFraudDetector
-        detector = AdvancedFraudDetector()
-        manipulation_result = detector.detect_document_authenticity(file_path, doc_type)
+        detector = AdvancedFraudDetector(config_overrides={
+            "high_risk_threshold": high_risk_threshold,
+            "manipulation_threshold": medium_risk_threshold
+        })
+
+        # Handle PDF for integrity analysis (Convert first page to image)
+        analysis_file_path = file_path
+        if filename.lower().endswith('.pdf'):
+            try:
+                from pdf2image import convert_from_path
+                images = convert_from_path(file_path, first_page=1, last_page=1)
+                if images:
+                    # Save temporary image for analysis
+                    temp_image_path = file_path.rsplit('.', 1)[0] + "_temp_analysis.jpg"
+                    images[0].save(temp_image_path, 'JPEG')
+                    analysis_file_path = temp_image_path
+                    logger.info(f"Converted PDF to temporary image for analysis: {analysis_file_path}")
+            except Exception as e:
+                logger.warning(f"Failed to convert PDF to image for integrity analysis: {e}")
+                # Fallback: Proceed with original path (will likely fail gracefully in detector)
+
+        manipulation_result = detector.detect_document_authenticity(analysis_file_path, doc_type)
+        
+        # Cleanup temporary image if it was created
+        if analysis_file_path != file_path and os.path.exists(analysis_file_path):
+            try:
+                os.remove(analysis_file_path)
+            except Exception as e:
+                logger.warning(f"Failed to remove temporary analysis image: {e}")
 
         # Simulate fraud_analysis structure for compatibility
         fraud_analysis = {
@@ -82,8 +116,6 @@ def extract_document_info():
         doc_hash = ocr_result.get('document_hash', None)
         duplicate_check = {}
         if doc_hash:
-            from ..utils.database import get_db
-            db = get_db()
             duplicate = db.records.find_one({"doc_hash": doc_hash})
             if duplicate:
                 duplicate_check = {"is_duplicate": True, "duplicate_id": str(duplicate.get('_id'))}
@@ -91,8 +123,7 @@ def extract_document_info():
                 duplicate_check = {"is_duplicate": False}
 
         # AI name matching using actual extracted fields
-        from ..utils.advanced_fraud_detection import AdvancedFraudDetector
-        detector = AdvancedFraudDetector()
+        # Note: detector is already initialized with dynamic config
         analysis = detector.analyze_document(
             image_path=file_path,
             extracted_fields=ocr_result.get('extracted_fields', {}),
@@ -103,10 +134,8 @@ def extract_document_info():
 
         # --- GNN Integration: Fraud Ring Detection ---
         from ..utils.graph_analysis import IdentityGraphNetwork
-        from ..utils.database import get_db
         
         # Build graph context from recent records
-        db = get_db()
         recent_records = list(db.records.find().sort("created_at", -1).limit(50))
         
         gnn = IdentityGraphNetwork()
@@ -114,10 +143,12 @@ def extract_document_info():
         graph_risk = gnn.detect_fraud_communities(current_user_id)
         
         # Merge graph risk into analysis
-        if graph_risk['risk_score'] > 50:
+        if graph_risk['risk_score'] > 50: # Keep internal GNN trigger static or make dynamic too
              analysis['fraud_analysis']['risk_factors'].append(f"High-density identity cluster detected (Size: {graph_risk['community_size']})")
              analysis['fraud_analysis']['fraud_score'] = max(analysis['fraud_analysis']['fraud_score'], graph_risk['risk_score'])
-             if graph_risk['risk_score'] > 70:
+             
+             # Use dynamic High Risk Threshold for GNN final categorization
+             if graph_risk['risk_score'] > high_risk_threshold:
                  analysis['fraud_analysis']['risk_category'] = 'high'
 
         # Force status to 'pending' for all new submissions

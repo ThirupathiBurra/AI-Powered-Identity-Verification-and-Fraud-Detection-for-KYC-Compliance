@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -6,7 +5,7 @@ import { Menu, Loader, Info, X } from 'lucide-react';
 import { authService } from '../utils/auth';
 import { recordsService } from '../utils/recordsService';
 import { adminService } from '../utils/adminService';
-import Sidebar from './Sidebar';
+import Navbar from './Navbar';
 
 // Lazy load view components
 const DocumentUpload = lazy(() => import('./DocumentUpload'));
@@ -19,7 +18,6 @@ const ExtractionResults = lazy(() => import('./ExtractionResults'));
 const ComplianceDashboard = lazy(() => import('./ComplianceDashboard'));
 const StatusBadge = lazy(() => import('./StatusBadge'));
 const ResultsView = lazy(() => import('./ResultsView'));
-
 
 const NotificationToast = ({ notification, onDismiss }) => {
   useEffect(() => {
@@ -35,19 +33,25 @@ const NotificationToast = ({ notification, onDismiss }) => {
     </motion.div>
   );
 };
-const LoadingSpinner = () => <div className="flex justify-center items-center h-full w-full p-12"><Loader className="animate-spin h-12 w-12 text-blue-400" /></div>;
-const Header = ({ title, onToggleSidebar }) => (
-  <header className="sticky top-0 z-30 bg-gray-900/60 backdrop-blur-xl border-b border-gray-700/50 p-4 flex items-center justify-between">
-    <button onClick={onToggleSidebar} className="lg:hidden text-gray-400 p-2 -ml-2" aria-label="Toggle sidebar"><Menu className="h-6 w-6" /></button>
-    <h2 className="text-2xl font-bold text-white capitalize tracking-wide">{title.replace(/_/g, ' ')}</h2>
-    <div className="w-6 lg:hidden" />
+
+const LoadingSpinner = () => (
+  <div className="flex justify-center items-center h-full w-full p-12">
+    <Loader className="animate-spin h-12 w-12 text-blue-400" />
+  </div>
+);
+// Header component for Title
+const Header = ({ title }) => (
+  <header className="bg-transparent pb-6 pt-2 flex items-center justify-between">
+    <h2 className="text-3xl font-bold text-white capitalize tracking-wide bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
+      {title === 'overview' ? 'Command Center' : title.replace(/_/g, ' ')}
+    </h2>
   </header>
 );
 
 // Custom Hooks for State Management
 function useNotifications() {
   const [notifications, setNotifications] = useState([]);
-  const addNotification = useCallback((message, type = 'info') => setNotifications(prev => [{ id: Date.now(), message, type }, ...prev]), []);
+  const addNotification = useCallback((message, type = 'info') => setNotifications(prev => [{ id: Date.now() + Math.random(), message, type }, ...prev]), []);
   const dismissNotification = useCallback((id) => setNotifications(prev => prev.filter(n => n.id !== id)), []);
   return { notifications, addNotification, dismissNotification };
 }
@@ -87,8 +91,7 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState(() => authService.getStoredUser());
   const [currentView, setCurrentView] = useState('overview');
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [recordToReview, setRecordToReview] = useState(null);
 
   const { notifications, addNotification, dismissNotification } = useNotifications();
@@ -108,20 +111,19 @@ const Dashboard = () => {
   }, [currentView, user, addNotification, adminData.fetchAdminData]);
 
   const handleUploadSuccess = useCallback((newRecord) => {
-    dashboardData.refetch(); // Refetch all data for consistency
-    setRecordToReview(newRecord); // Use the review modal to show results
-    setCurrentView('records'); // Navigate to records list to see the new entry
+    dashboardData.refetch();
+    setRecordToReview(newRecord);
+    setCurrentView('records');
     addNotification('Document uploaded and is being processed!', 'success');
   }, [dashboardData, addNotification]);
 
-  // NEW: Function to handle the admin's decision from the review modal
   const handleAdminDecision = async (recordId, action, comment) => {
     try {
       await adminService.updateRecordStatus(recordId, action, comment);
       addNotification(`Record successfully ${action}.`, 'success');
-      setRecordToReview(null); // Close the modal
-      adminData.fetchAdminData(); // Refresh the admin queue
-      dashboardData.refetch(); // Refresh user records and stats
+      setRecordToReview(null);
+      adminData.fetchAdminData();
+      dashboardData.refetch();
     } catch (err) {
       addNotification(`Failed to process decision: ${err.message}`, 'error');
     }
@@ -132,15 +134,23 @@ const Dashboard = () => {
     upload: <DocumentUpload onUploadSuccess={handleUploadSuccess} addNotification={addNotification} />,
     records: <RecordsList records={dashboardData.records} StatusBadgeComponent={StatusBadge} onViewRecord={setRecordToReview} addNotification={addNotification} fetchDashboardData={dashboardData.refetch} setCurrentView={setCurrentView} />,
     admin: <AdminPanel adminQueue={adminData.adminQueue} loading={adminData.loadingAdmin} onRefreshQueue={adminData.fetchAdminData} onViewRecord={setRecordToReview} addNotification={addNotification} />,
-    analytics: <AnalyticsDashboard stats={dashboardData.stats} />,
+    analytics: (() => {
+      const patterns = new Set();
+      dashboardData.records.forEach(r => {
+        const factors = r.fraud_analysis?.risk_factors || r.risk_factors || [];
+        factors.forEach(f => patterns.add(f));
+      });
+      const fraudPatterns = Array.from(patterns).map(p => ({ name: "Risk Detected", description: p }));
+      return <AnalyticsDashboard stats={dashboardData.stats} fraudPatterns={fraudPatterns} />;
+    })(),
     compliance: <ComplianceDashboard addNotification={addNotification} onViewDetails={(recordId) => recordsService.getRecordById(recordId).then(setRecordToReview)} />,
   }), [user, dashboardData, adminData, handleUploadSuccess, addNotification]);
 
   if (!user) return <LoadingSpinner />;
 
   return (
-    <div className="min-h-screen font-sans bg-gray-900 text-gray-200">
-      <div aria-live="polite" className="fixed top-6 right-6 z-[100] w-full max-w-sm space-y-3">
+    <div className="min-h-screen font-sans bg-[#0a0f1c] text-gray-200 selection:bg-blue-500/30">
+      <div aria-live="polite" className="fixed top-24 right-6 z-[100] w-full max-w-sm space-y-3">
         {notifications.map(n => <NotificationToast key={n.id} notification={n} onDismiss={dismissNotification} />)}
       </div>
 
@@ -150,20 +160,34 @@ const Dashboard = () => {
             <AdminFraudReview
               selectedRecord={recordToReview}
               onClose={() => setRecordToReview(null)}
-              onReviewDecision={handleAdminDecision} // Pass the handler function
-              user={user} // Pass user to check role
+              onReviewDecision={handleAdminDecision}
+              user={user}
             />
           </Suspense>
         )}
       </AnimatePresence>
 
-      <Sidebar user={user} currentView={currentView} onNavigate={(view) => { setCurrentView(view); setMobileSidebarOpen(false); }} onLogout={handleLogout} isCollapsed={isSidebarCollapsed} onCollapse={setIsSidebarCollapsed} isMobileOpen={isMobileSidebarOpen} onMobileClose={() => setMobileSidebarOpen(false)} />
+      <Navbar
+        user={user}
+        currentView={currentView}
+        onNavigate={(view) => { setCurrentView(view); setMobileMenuOpen(false); }}
+        onLogout={handleLogout}
+        isMobileOpen={isMobileMenuOpen}
+        onMobileToggle={() => setMobileMenuOpen(!isMobileMenuOpen)}
+      />
 
-      <div className={`flex flex-col min-h-screen transition-all duration-300 ease-in-out ${isSidebarCollapsed ? 'lg:ml-20' : 'lg:ml-64'}`}>
-        <Header title={currentView} onToggleSidebar={() => setMobileSidebarOpen(o => !o)} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <Header title={currentView} />
+        <main>
           <Suspense fallback={<LoadingSpinner />}>
-            {dashboardData.loading && dashboardData.records.length === 0 ? <LoadingSpinner /> : (viewComponents[currentView] || viewComponents.overview)}
+            <motion.div
+              key={currentView}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              {dashboardData.loading && dashboardData.records.length === 0 ? <LoadingSpinner /> : (viewComponents[currentView] || viewComponents.overview)}
+            </motion.div>
           </Suspense>
         </main>
       </div>

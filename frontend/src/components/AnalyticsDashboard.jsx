@@ -96,7 +96,7 @@ const AnalyticsDashboard = ({ stats = {}, fraudTrends = [], fraudPatterns = [] }
 
             <Suspense fallback={<SkeletonLoader />}>
                 <ChartCard title="Fraud & Confidence Trends Over Time">
-                    <FraudTrendsChart data={fraudTrends} />
+                    <FraudTrendsChart data={stats} />
                 </ChartCard>
             </Suspense>
 

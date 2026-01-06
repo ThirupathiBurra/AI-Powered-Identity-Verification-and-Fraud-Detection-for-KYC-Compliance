@@ -28,7 +28,7 @@ class AdvancedFraudDetector:
     - Real-time threat assessment
     """
 
-    def __init__(self):
+    def __init__(self, config_overrides: Optional[Dict[str, Any]] = None):
         """Initialize fraud detection system with optimized parameters"""
 
         # Detection thresholds and weights
@@ -47,6 +47,9 @@ class AdvancedFraudDetector:
                 "metadata_analysis": 0.05,
             },
         }
+        
+        if config_overrides:
+            self.detection_config.update(config_overrides)
 
         # Known fraud patterns database
         self.fraud_patterns = {
